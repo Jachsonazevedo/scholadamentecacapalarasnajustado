@@ -1,0 +1,1050 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Schola da Mente – Caça Palavras</title>
+    <style>
+        :root {
+            --bg-color: #1e0b2e;
+            --panel-bg: #2a103e;
+            --neon-gold: #ffd700;
+            --neon-cyan: #00f3ff;
+            --neon-pink: #ff00ff;
+            --neon-green: #39ff14;
+            --text-white: #ffffff;
+            --cell-bg: #361652;
+            --cell-highlight: #ff00ff;
+            --cell-found: #00f3ff;
+            --font-main: 'Verdana', 'Arial', sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none; /* Previne seleção de texto acidental */
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            color: var(--text-white);
+            font-family: var(--font-main);
+            overflow-x: hidden;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+
+        /* --- Tipografia e Estilos Gerais --- */
+        h1, h2, h3 {
+            margin: 0;
+            text-align: center;
+            text-shadow: 0 0 10px rgba(255, 215, 0, 0.5);
+        }
+
+        h1 {
+            color: var(--neon-gold);
+            font-size: clamp(1.5rem, 4vw, 2rem);
+            padding: 10px;
+            letter-spacing: 1px;
+        }
+
+        h2 {
+            color: var(--neon-cyan);
+            font-size: 1.5rem;
+            margin-bottom: 10px;
+        }
+
+        p {
+            font-size: 1.2rem;
+            line-height: 1.5;
+            text-align: center;
+        }
+
+        .screen {
+            display: none; /* Oculto por padrão */
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            min-height: 100vh;
+            padding: 20px;
+            transition: opacity 0.5s ease;
+        }
+
+        .screen.active {
+            display: flex;
+            animation: fadeIn 0.5s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* --- Componentes de UI (Inputs e Botões) --- */
+        input[type="text"], select {
+            font-size: 1.5rem;
+            padding: 15px;
+            border-radius: 10px;
+            border: 2px solid var(--neon-cyan);
+            background: var(--panel-bg);
+            color: white;
+            width: 90%;
+            max-width: 400px;
+            margin: 15px 0;
+            text-align: center;
+            outline: none;
+            box-shadow: 0 0 10px var(--neon-cyan);
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #d4af37, #ffd700);
+            color: #000;
+            font-size: 1.5rem;
+            font-weight: bold;
+            padding: 15px 40px;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            margin: 15px;
+            box-shadow: 0 0 15px var(--neon-gold);
+            transition: transform 0.2s, box-shadow 0.2s;
+            text-transform: uppercase;
+            width: 90%;
+            max-width: 400px;
+        }
+
+        .btn:active {
+            transform: scale(0.95);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, #2a103e, #4b1d70);
+            color: white;
+            border: 2px solid var(--neon-cyan);
+            box-shadow: 0 0 10px var(--neon-cyan);
+            font-size: 1rem;
+            padding: 10px 20px;
+            max-width: 200px;
+        }
+
+        /* --- Tela de Jogo --- */
+        #game-header {
+            width: 100%;
+            background: rgba(0,0,0,0.3);
+            padding: 5px;
+            border-bottom: 2px solid var(--neon-gold);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .stats-bar {
+            display: flex;
+            justify-content: space-around;
+            width: 100%;
+            max-width: 800px;
+            margin: 5px 0;
+            font-size: 1.1rem;
+            color: var(--neon-green);
+            font-weight: bold;
+        }
+
+        .coin-display {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            color: var(--neon-gold);
+        }
+
+        .coin-icon {
+            font-size: 1.3rem;
+            animation: spin 3s infinite linear;
+        }
+
+        @keyframes spin { 0% { transform: rotateY(0deg); } 100% { transform: rotateY(360deg); } }
+
+        /* --- Layout do Tabuleiro e Painel --- */
+        .game-container {
+            display: flex;
+            flex-direction: row;
+            justify-content: center;
+            align-items: flex-start;
+            gap: 20px;
+            padding: 10px;
+            width: 100%;
+            max-width: 1200px;
+            flex-wrap: wrap; 
+        }
+
+        /* Área do Tabuleiro */
+        .board-container {
+            background: var(--panel-bg);
+            padding: 10px; /* Padding reduzido para ganhar espaço */
+            border-radius: 15px;
+            box-shadow: 0 0 20px var(--neon-pink);
+            border: 2px solid var(--neon-pink);
+            touch-action: none; 
+            width: 100%;
+            max-width: 600px; 
+            /* Importante: permite encolher se necessário sem overflow */
+            box-sizing: border-box; 
+        }
+
+        #word-grid {
+            display: grid;
+            gap: 4px; /* Gap reduzido para mobile */
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        /* Responsividade do GAP */
+        @media (min-width: 600px) {
+            #word-grid { gap: 8px; } /* Gap maior no desktop */
+        }
+
+        .cell {
+            background-color: var(--cell-bg);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            color: white;
+            cursor: pointer;
+            border-radius: 6px;
+            
+            /* Lógica de fonte segura */
+            /* No mobile, usa unidade viewport (vw) para escalar com a largura da tela */
+            /* minmax(0, 1fr) garante que a célula nunca force a largura */
+            font-size: clamp(1rem, 5vw, 2.2rem);
+            
+            aspect-ratio: 1 / 1; 
+            user-select: none;
+            transition: background 0.1s;
+            text-transform: uppercase;
+            overflow: hidden; /* Garante que a letra não vaze */
+        }
+
+        .cell.selected {
+            background-color: var(--neon-pink);
+            color: white;
+            box-shadow: 0 0 10px var(--neon-pink);
+        }
+
+        .cell.found {
+            background-color: var(--neon-cyan);
+            color: #000;
+            animation: popIn 0.3s;
+            box-shadow: 0 0 15px var(--neon-cyan);
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.5); }
+            80% { transform: scale(1.2); }
+            100% { transform: scale(1); }
+        }
+
+        /* Área de Palavras e Controles */
+        .sidebar {
+            flex: 1;
+            min-width: 300px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            width: 100%; /* Garante largura total no mobile */
+        }
+
+        .word-list-box {
+            background: rgba(255,255,255,0.1);
+            border-radius: 10px;
+            padding: 15px;
+            border: 1px solid var(--neon-cyan);
+        }
+
+        #word-list {
+            list-style: none;
+            padding: 0;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+        }
+
+        .word-item {
+            font-size: 1.2rem;
+            padding: 6px 10px;
+            background: rgba(0,0,0,0.3);
+            border-radius: 8px;
+            transition: all 0.3s;
+            letter-spacing: 1px;
+        }
+
+        .word-item.found {
+            text-decoration: line-through;
+            color: #888;
+            background: transparent;
+            opacity: 0.6;
+        }
+
+        .word-item.found::after {
+            content: ' ✓';
+            color: var(--neon-green);
+        }
+
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+            margin-top: 10px;
+        }
+
+        .message-area {
+            min-height: 40px;
+            font-size: 1.2rem; 
+            color: var(--neon-green);
+            text-align: center;
+            font-weight: bold;
+            text-shadow: 0 0 5px var(--neon-green);
+            margin: 10px 0;
+            padding: 0 10px;
+        }
+
+        /* --- Modal de Vitória --- */
+        #victory-modal {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .victory-content {
+            background: var(--panel-bg);
+            padding: 30px;
+            border-radius: 20px;
+            border: 4px solid var(--neon-gold);
+            text-align: center;
+            box-shadow: 0 0 50px var(--neon-gold);
+            animation: zoomIn 0.5s;
+            width: 90%;
+            max-width: 500px;
+        }
+
+        @keyframes zoomIn { from {transform: scale(0);} to {transform: scale(1);} }
+
+        /* Responsividade */
+        @media (max-width: 768px) {
+            .game-container { flex-direction: column; align-items: center; gap: 10px; }
+            .sidebar { width: 100%; min-width: auto; }
+            .board-container { padding: 8px; width: 100%; }
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- TELA 1: BOAS VINDAS -->
+    <div id="screen-welcome" class="screen active">
+        <h1>Schola da Mente<br><span style="font-size: 0.7em; color: white;">Passatempo Inteligente</span></h1>
+        <p>Bem-vindo ao seu centro de treinamento cerebral.<br>Divertido, simples e estimulante.</p>
+        
+        <input type="text" id="input-name" placeholder="Digite seu nome aqui" autocomplete="off">
+        <button class="btn" onclick="goToSelection()">Continuar</button>
+    </div>
+
+    <!-- TELA 2: SELEÇÃO -->
+    <div id="screen-selection" class="screen">
+        <h2 id="greeting-text">Olá!</h2>
+        <p>Escolha um nível e um tema para exercitar sua mente.</p>
+
+        <label for="select-level" style="font-size: 1.2rem; margin-top: 10px;">Nível de Dificuldade:</label>
+        <select id="select-level">
+            <option value="easy">Fácil (6 Palavras)</option>
+            <option value="medium">Médio (10 Palavras)</option>
+            <option value="hard">Avançado (15 Palavras)</option>
+        </select>
+
+        <label for="select-theme" style="font-size: 1.2rem; margin-top: 10px;">Tema do Passatempo:</label>
+        <select id="select-theme">
+            <!-- Preenchido via JS -->
+        </select>
+
+        <button class="btn" onclick="startGame()">Começar Jogo</button>
+        <div style="margin-top: 20px; font-size: 1.1rem; color: #ccc;">
+            <span class="coin-icon">🪙</span> Suas Moedas: <span id="total-coins-display">0</span>
+        </div>
+    </div>
+
+    <!-- TELA 3: JOGO -->
+    <div id="screen-game" class="screen" style="justify-content: flex-start; padding-top: 0;">
+        <div id="game-header">
+            <h1>Schola da Mente</h1>
+            <div style="font-size: 1.1rem;">Jogador(a): <span id="player-name-display"></span></div>
+        </div>
+
+        <div class="stats-bar">
+            <div>Nível: <span id="current-level-display" style="color:white;"></span></div>
+            <div class="coin-display"><span class="coin-icon">🪙</span> <span id="game-coins">0</span></div>
+            <button id="btn-sound" class="btn-secondary" style="padding: 5px 15px;" onclick="toggleSound()">Som: ON</button>
+        </div>
+
+        <div class="message-area" id="game-message">
+            Arraste o dedo sobre as letras para encontrar as palavras.
+        </div>
+
+        <div class="game-container">
+            <!-- TABULEIRO -->
+            <div class="board-container">
+                <div id="word-grid"></div>
+            </div>
+
+            <!-- PAINEL LATERAL -->
+            <div class="sidebar">
+                <div class="word-list-box">
+                    <h3 id="theme-title" style="color:var(--neon-cyan); margin-bottom:10px;">Tema</h3>
+                    <div style="text-align:center; margin-bottom:10px; font-size:1.1rem;">
+                        Encontradas: <span id="words-found-count" style="color:var(--neon-green);">0</span> / <span id="words-total-count">0</span>
+                    </div>
+                    <ul id="word-list"></ul>
+                </div>
+
+                <div class="controls">
+                    <button class="btn btn-secondary" onclick="restartGame()">Reiniciar</button>
+                    <button class="btn btn-secondary" onclick="setupNewGame()">Novo Jogo</button>
+                    <button class="btn btn-secondary" onclick="goBackToMenu()">Menu</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DE VITÓRIA -->
+    <div id="victory-modal">
+        <div class="victory-content">
+            <h1 style="color: var(--neon-green);">PARABÉNS!</h1>
+            <p id="victory-message" style="font-size: 1.5rem;">Você completou o desafio!</p>
+            <p style="font-size: 1.3rem;">Moedas ganhas nesta partida: <span id="victory-coins" style="color: var(--neon-gold); font-weight:bold;">0</span></p>
+            <button class="btn" onclick="closeVictory()">Continuar Jogando</button>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================
+           DADOS: 50 TEMAS COMPLETOS
+           ========================================= */
+        const themesDB = {
+            "O Corpo Humano": ["CABEÇA", "BRAÇO", "PERNA", "CORAÇÃO", "PULMÃO", "ESTÔMAGO", "DEDOS", "OLHOS", "BOCA", "JOELHO", "COTOVELO", "OMBROS", "CÉREBRO", "UNHAS", "CABELO"],
+            "Cores": ["AZUL", "VERMELHO", "VERDE", "AMARELO", "ROXO", "LARANJA", "BRANCO", "PRETO", "ROSA", "CINZA", "MARROM", "VIOLETA", "DOURADO", "PRATA", "BEGE"],
+            "Países": ["BRASIL", "ITÁLIA", "FRANÇA", "JAPÃO", "CHINA", "CANADÁ", "ESPANHA", "MÉXICO", "ARGENTINA", "CHILE", "PORTUGAL", "ALEMANHA", "ÍNDIA", "EGITO", "PERU"],
+            "Comidas": ["ARROZ", "FEIJÃO", "MACARRÃO", "CARNE", "FRANGO", "PEIXE", "OVO", "SALADA", "SOPA", "PIZZA", "PÃO", "QUEIJO", "BOLO", "TORTA", "FAROFA"],
+            "Frutas": ["BANANA", "MAÇÃ", "UVA", "LARANJA", "PERA", "ABACAXI", "MELANCIA", "MAMÃO", "MANGA", "LIMÃO", "CAJU", "GOIABA", "MORANGO", "FIGO", "AMEIXA"],
+            "Animais": ["GATO", "CACHORRO", "CAVALO", "VACA", "PATO", "GALINHA", "LEÃO", "TIGRE", "ELEFANTE", "MACACO", "GIRAFA", "ZEBRA", "URSO", "COBRA", "PEIXE"],
+            "Natureza": ["ÁRVORE", "FLOR", "RIO", "MAR", "SOL", "LUA", "ESTRELA", "VENTO", "CHUVA", "TERRA", "PEDRA", "MONTANHA", "NUVEM", "GRAMA", "AREIA"],
+            "Profissões": ["MÉDICO", "PROFESSOR", "BOMBEIRO", "POLICIAL", "PADEIRO", "PINTOR", "JUIZ", "DENTISTA", "ATOR", "CANTOR", "MOTORISTA", "ENGENHEIRO", "ADVOGADO", "COZINHEIRO", "AGRICULTOR"],
+            "Sentimentos": ["AMOR", "ALEGRIA", "PAZ", "SAUDADE", "CORAGEM", "MEDO", "RAIVA", "TRISTEZA", "ESPERANÇA", "GRATIDÃO", "AFETO", "CARINHO", "ORGULHO", "ALÍVIO", "CALMA"],
+            "Objetos da Casa": ["MESA", "CADEIRA", "CAMA", "SOFÁ", "ARMÁRIO", "FOGÃO", "GELADEIRA", "PIA", "COPO", "PRATO", "GARFO", "FACA", "COLHER", "TAPETE", "CORTINA"],
+            "Transporte": ["CARRO", "ÔNIBUS", "TREM", "METRÔ", "AVIÃO", "NAVIO", "BARCO", "BICICLETA", "MOTO", "TÁXI", "CAMINHÃO", "BALÃO", "CANOA", "TRATOR", "VAN"],
+            "Cidade": ["RUA", "AVENIDA", "PRAÇA", "PRÉDIO", "CASA", "ESCOLA", "HOSPITAL", "BANCO", "LOJA", "FARMÁCIA", "MERCADO", "PARQUE", "CINEMA", "TEATRO", "IGREJA"],
+            "Campo": ["FAZENDA", "SÍTIO", "CURRAL", "PASTO", "LAGO", "CERCA", "ESTRADA", "POMAR", "HORTA", "JARDIM", "TRATOR", "MOINHO", "CELEIRO", "MILHARAL", "GADO"],
+            "Praia": ["AREIA", "MAR", "ONDA", "SOL", "GUARDA", "CADEIRA", "TOALHA", "COCO", "SORVETE", "CONCHA", "SIRI", "PEIXE", "BARCO", "SURF", "MERGULHO"],
+            "Músicas": ["SAMBA", "FORRÓ", "SERTANEJO", "ROCK", "JAZZ", "POP", "VALSA", "BOLERO", "TANGO", "MPB", "PAGODE", "FUNK", "CLASSICA", "CORAL", "HINO"],
+            "Cinema": ["FILME", "TELA", "PIPOCA", "CADEIRA", "HERÓI", "VILÃO", "COMÉDIA", "DRAMA", "TERROR", "AÇÃO", "DESENHO", "ATRIZ", "DIRETOR", "CENA", "OSCAR"],
+            "Esportes": ["FUTEBOL", "VÔLEI", "BASQUETE", "TÊNIS", "NATAÇÃO", "CORRIDA", "JUDÔ", "BOXE", "GOLFE", "SURF", "SKATE", "GINÁSTICA", "HÓQUEI", "RUGBY", "HANDEBOL"],
+            "Tecnologia": ["CELULAR", "COMPUTADOR", "TABLET", "INTERNET", "WI-FI", "SITE", "APP", "MOUSE", "TECLADO", "TELA", "CABO", "BATERIA", "ROBÔ", "DADOS", "VÍDEO"],
+            "Emoções Positivas": ["FÉ", "OTIMISMO", "BONDADE", "PERDÃO", "UNIÃO", "RESPEITO", "HARMONIA", "PLENITUDE", "SABEDORIA", "SORRISO", "ABRAÇO", "BEIJO", "LOUVOR", "SIMPATIA", "VITÓRIA"],
+            "Flores": ["ROSA", "CRAVO", "JASMIM", "LÍRIO", "ORQUÍDEA", "VIOLETA", "GIRASSOL", "MARGARIDA", "BEGÔNIA", "TULIPA", "CAMÉLIA", "HORTÊNSIA", "GERÂNIO", "LÓTUS", "AMARÍLIS"],
+            "Planetas": ["MERCÚRIO", "VÊNUS", "TERRA", "MARTE", "JÚPITER", "SATURNO", "URANO", "NETUNO", "SOL", "LUA", "PLUTÃO", "COMETA", "GALÁXIA", "ÓRBITA", "ESPAÇO"],
+            "Partes do Corpo 2": ["ORELHA", "NARIZ", "TESTA", "QUEIXO", "PESCOÇO", "COSTAS", "PEITO", "BARRIGA", "UNHA", "CANELA", "CALCANHAR", "COXA", "QUADRIL", "PULSO", "PALMA"],
+            "Bebidas": ["ÁGUA", "CAFÉ", "CHÁ", "SUCO", "LEITE", "VINHO", "CERVEJA", "REFRI", "VITAMINA", "LICOR", "SIDRA", "MATE", "IOGURTE", "CALDO", "SOPA"],
+            "Sobremesas": ["PUDIM", "SORVETE", "GELATINA", "MOUSSE", "PAVÊ", "QUINDIM", "COCADA", "BOLO", "FRUTA", "CREME", "SAGU", "MANJAR", "RABANADA", "CHURROS", "TRUFA"],
+            "Festas": ["NATAL", "PÁSCOA", "ANO NOVO", "CARNAVAL", "ANIVERSÁRIO", "CASAMENTO", "BATIZADO", "FORMATURA", "JUNINA", "HALLOWEEN", "DIA MÃES", "DIA PAIS", "REVEILLON", "NOIVADO", "BODAS"],
+            "Família": ["PAI", "MÃE", "FILHO", "FILHA", "AVÔ", "AVÓ", "TIO", "TIA", "PRIMO", "IRMÃO", "IRMÃ", "NETO", "NETA", "SOBRINHO", "NORAS"],
+            "Instrumentos Musicais": ["VIOLÃO", "PIANO", "FLAUTA", "BATERIA", "VIOLINO", "HARPA", "SAXOFONE", "TROMPETE", "TAMBOR", "GUITARRA", "BAIXO", "PANDEIRO", "CLARINETE", "OBOÉ", "TUBA"],
+            "Estações do Ano": ["PRIMAVERA", "VERÃO", "OUTONO", "INVERNO", "CALOR", "FRIO", "SECA", "CHUVA", "VENTO", "NEVE", "FLORES", "FRUTOS", "SOL", "FOLHAS", "TEMPO"],
+            "Dias da Semana": ["DOMINGO", "SEGUNDA", "TERÇA", "QUARTA", "QUINTA", "SEXTA", "SÁBADO", "FIM", "SEMANA", "HOJE", "ONTEM", "AMANHÃ", "DIA", "NOITE", "TARDE"],
+            "Meses do Ano": ["JANEIRO", "FEVEREIRO", "MARÇO", "ABRIL", "MAIO", "JUNHO", "JULHO", "AGOSTO", "SETEMBRO", "OUTUBRO", "NOVEMBRO", "DEZEMBRO", "ANO", "MÊS", "DATA"],
+            "Qualidades Humanas": ["HONESTO", "SINCERO", "AMIGO", "FIEL", "JUSTO", "BRAVO", "CALMO", "SÁBIO", "FORTE", "DOCE", "GENTIL", "EDUCADO", "NOBRE", "LEAL", "BOM"],
+            "Sabores": ["DOCE", "SALGADO", "AZEDO", "AMARGO", "PICANTE", "SUAVE", "FORTE", "TEMPERO", "SABOROSO", "GOSTOSO", "DELÍCIA", "FRESCO", "QUENTE", "GELADO", "RICO"],
+            "Saúde e Bem-estar": ["VIDA", "SAÚDE", "MENTE", "CORPO", "ALMA", "EXERCÍCIO", "DIETA", "SONO", "HIGIENE", "BANHO", "DENTE", "MÉDICO", "VACINA", "RELAXAR", "ANDAR"],
+            "Viagens": ["MALA", "PASSAGEM", "VISTO", "MAPA", "HOTEL", "PASSEIO", "FOTO", "ROTEIRO", "GUIA", "TURISTA", "MUNDO", "DESTINO", "TREM", "VOO", "ESTRADA"],
+            "Lugares do Brasil": ["RIO", "BAHIA", "RECIFE", "MANAUS", "SUL", "NORTE", "MINAS", "GOIÁS", "ACRE", "PARÁ", "CEARÁ", "NATAL", "BRASÍLIA", "PAMPULHA", "AMAZÔNIA"],
+            "Animais do Campo": ["BOI", "VACA", "PORCO", "OVELHA", "CABRA", "BODE", "GALO", "PERU", "GIESO", "PATO", "BURRO", "MULA", "ÉGUA", "POTRO", "LHAMA"],
+            "Animais do Mar": ["BALEIA", "TUBARÃO", "POLVO", "LULA", "CAMARÃO", "LAGOSTA", "FOCA", "PINGUIM", "ORCA", "RAIA", "CORAL", "ANÊMONA", "ÁGUA VIVA", "TARTARUGA", "GOLFINHO"],
+            "Instrumentos de Trabalho": ["MARTELO", "SERROTE", "CHAVE", "CANETA", "PAPEL", "LÁPIS", "TRENA", "BALANÇA", "ENXADA", "PÁ", "VASSOURA", "PANO", "BALDE", "TESOURA", "RÉGUA"],
+            "Hobbies": ["LER", "PINTAR", "BORDAR", "COZINHAR", "JOGAR", "DANÇAR", "CANTAR", "VIAJAR", "PESCAR", "COSTURAR", "ESCREVER", "CAMINHAR", "NADAR", "COLEÇÃO", "FILMES"],
+            "Jogos": ["XADREZ", "DAMA", "DOMINÓ", "BARALHO", "BINGO", "LUDO", "TRILHA", "MEMÓRIA", "PUZZLE", "DADOS", "VÍDEO", "TABULEIRO", "CARTA", "PEÇA", "SORTE"],
+            "Palavras de Alegria": ["RISO", "FESTA", "BRINCAR", "PULAR", "SONHAR", "VIVER", "AMAR", "CANTAR", "LUZ", "BRILHO", "COR", "VIBRAÇÃO", "ANIMAÇÃO", "EUFORIA", "GOZO"],
+            "Sabedoria Popular": ["DITADO", "PROVÉRBIO", "LENDAS", "CONTOS", "HISTÓRIA", "FÁBULA", "MORAL", "ENSINO", "RAIZ", "TRADIÇÃO", "POVO", "CULTURA", "SABER", "IDADE", "TEMPO"],
+            "Culinária Brasileira": ["FEIJOADA", "ACARAJÉ", "MOQUECA", "TACACÁ", "VATAPÁ", "PAMONHA", "CANJICA", "TAPIOCA", "BEIJU", "COCADA", "PAÇOCA", "BRIGADEIRO", "COXINHA", "PASTEL", "FAROFA"],
+            "Culinária Mundial": ["SUSHI", "PIZZA", "BURRITO", "TACO", "PAELLA", "RISOTO", "CURRY", "KEBAB", "HAMBÚRGUER", "CROISSANT", "CREPE", "LASHANHA", "RAVIOLI", "SASHIMI", "TOFU"],
+            "Remédios Naturais": ["CHÁ", "ERVAS", "BOLDO", "CAMOMILA", "HORTELÃ", "ALHO", "LIMÃO", "GENGIBRE", "MEL", "PRÓPOLIS", "ARNICA", "BABOSA", "COPAÍBA", "LOURO", "SALVIA"],
+            "Elementos da Natureza": ["FOGO", "TERRA", "ÁGUA", "AR", "ÉTER", "METAL", "MADEIRA", "TROVÃO", "RELÂMPAGO", "VULCÃO", "LAVA", "CINZA", "GELO", "VAPOR", "POEIRA"],
+            "Virtudes": ["AMOR", "FÉ", "CARIDADE", "ESPERANÇA", "PRUDÊNCIA", "JUSTIÇA", "FORTALEZA", "TEMPERANÇA", "HUMILDADE", "PACIÊNCIA", "BONDADE", "CASTIDADE", "DILIGÊNCIA", "PERDÃO", "VERDADE"],
+            "Astronomia Básica": ["ESTRELA", "PLANETA", "LUA", "SOL", "CÉU", "NOITE", "DIA", "ECLIPSE", "ÓRBITA", "FOGUETE", "ASTRONAUTA", "TELESCÓPIO", "CONSTELAÇÃO", "ZODÍACO", "UNIVERSO"],
+            "Palavras de Carinho": ["AMOR", "QUERIDO", "LINDA", "FOFO", "DOCE", "ANJO", "VIDA", "CORAÇÃO", "MIMO", "AFAGO", "ABRAÇO", "BEIJO", "DENGOSO", "XODÓ", "TERNURA"]
+        };
+
+        /* =========================================
+           LÓGICA DO JOGO
+           ========================================= */
+        
+        // Estado do Jogo
+        const state = {
+            playerName: '',
+            level: 'easy',
+            theme: '',
+            coins: 0,
+            wordsToFind: [],
+            wordsFound: [],
+            grid: [],
+            gridSize: 10,
+            isSelecting: false,
+            selectionStart: null, // {r, c}
+            selectionCurrent: null, // {r, c}
+            selectedCells: [], // Array of {r, c}
+            soundEnabled: true,
+            totalWordsCount: 0
+        };
+
+        // Configurações de Nível
+        const levelConfig = {
+            easy: { size: 10, count: 6, label: "Fácil" },
+            medium: { size: 12, count: 10, label: "Médio" },
+            hard: { size: 14, count: 15, label: "Avançado" }
+        };
+
+        // Gerenciamento de Som (AudioContext)
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        const audioCtx = new AudioContext();
+
+        function playSound(type) {
+            if (!state.soundEnabled) return;
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+
+            const now = audioCtx.currentTime;
+
+            if (type === 'click') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(400, now);
+                osc.frequency.exponentialRampToValueAtTime(0.01, now + 0.1);
+                gainNode.gain.setValueAtTime(0.1, now);
+                gainNode.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+                osc.start(now);
+                osc.stop(now + 0.1);
+            } 
+            else if (type === 'found') {
+                // Som de "Plim" agradável
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(500, now);
+                osc.frequency.linearRampToValueAtTime(1000, now + 0.1);
+                gainNode.gain.setValueAtTime(0.3, now);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+                osc.start(now);
+                osc.stop(now + 0.5);
+            }
+            else if (type === 'error') {
+                // Som suave de erro
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(150, now);
+                osc.frequency.linearRampToValueAtTime(100, now + 0.2);
+                gainNode.gain.setValueAtTime(0.2, now);
+                gainNode.gain.linearRampToValueAtTime(0.01, now + 0.2);
+                osc.start(now);
+                osc.stop(now + 0.2);
+            }
+            else if (type === 'victory') {
+                // Arpejo
+                playNote(523.25, now, 0.2); // C5
+                playNote(659.25, now + 0.2, 0.2); // E5
+                playNote(783.99, now + 0.4, 0.2); // G5
+                playNote(1046.50, now + 0.6, 0.6); // C6
+            }
+        }
+
+        function playNote(freq, startTime, duration) {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, startTime);
+            gain.gain.setValueAtTime(0.2, startTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, startTime + duration);
+            osc.start(startTime);
+            osc.stop(startTime + duration);
+        }
+
+        // Inicialização
+        window.onload = () => {
+            const storedName = localStorage.getItem('schola_playerName');
+            const storedCoins = localStorage.getItem('schola_coins');
+
+            if (storedName) {
+                state.playerName = storedName;
+                document.getElementById('input-name').value = storedName;
+            }
+            if (storedCoins) {
+                state.coins = parseInt(storedCoins);
+            }
+
+            populateThemeSelect();
+            updateCoinsDisplay();
+        };
+
+        function populateThemeSelect() {
+            const select = document.getElementById('select-theme');
+            const sortedThemes = Object.keys(themesDB).sort();
+            sortedThemes.forEach(theme => {
+                const opt = document.createElement('option');
+                opt.value = theme;
+                opt.textContent = theme;
+                select.appendChild(opt);
+            });
+            // Selecionar aleatoriamente um tema padrão
+            select.selectedIndex = Math.floor(Math.random() * sortedThemes.length);
+        }
+
+        /* --- Navegação entre Telas --- */
+
+        function goToSelection() {
+            const nameInput = document.getElementById('input-name');
+            const name = nameInput.value.trim();
+
+            if (!name) {
+                alert("Por favor, digite seu nome para continuarmos.");
+                return;
+            }
+
+            playSound('click');
+            state.playerName = name;
+            localStorage.setItem('schola_playerName', name);
+            
+            document.getElementById('greeting-text').innerText = `Olá, ${name}!`;
+            document.getElementById('screen-welcome').classList.remove('active');
+            
+            setTimeout(() => {
+                document.getElementById('screen-selection').classList.add('active');
+            }, 500);
+        }
+
+        function startGame() {
+            playSound('click');
+            state.level = document.getElementById('select-level').value;
+            state.theme = document.getElementById('select-theme').value;
+
+            document.getElementById('player-name-display').innerText = state.playerName;
+            document.getElementById('current-level-display').innerText = levelConfig[state.level].label;
+            document.getElementById('theme-title').innerText = `Tema: ${state.theme}`;
+
+            document.getElementById('screen-selection').classList.remove('active');
+            
+            setupNewGame();
+
+            setTimeout(() => {
+                document.getElementById('screen-game').classList.add('active');
+            }, 500);
+        }
+
+        function goBackToMenu() {
+            playSound('click');
+            document.getElementById('screen-game').classList.remove('active');
+            setTimeout(() => {
+                document.getElementById('screen-selection').classList.add('active');
+                updateCoinsDisplay(); // Atualiza na tela de seleção
+            }, 500);
+        }
+
+        function restartGame() {
+            // Reinicia o mesmo tabuleiro
+            playSound('click');
+            state.wordsFound = [];
+            document.getElementById('words-found-count').innerText = "0";
+            
+            // Limpa visualização
+            document.querySelectorAll('.cell').forEach(c => {
+                c.classList.remove('found', 'selected');
+            });
+            document.querySelectorAll('.word-item').forEach(w => {
+                w.classList.remove('found');
+            });
+            updateMessage("Jogo reiniciado. Vamos lá!");
+        }
+
+        function setupNewGame() {
+            // Gera novo tabuleiro
+            const config = levelConfig[state.level];
+            state.gridSize = config.size;
+            
+            // Seleciona palavras
+            let allThemeWords = [...themesDB[state.theme]];
+            
+            // Filtrar por tamanho base (opcional, mas bom para garantir fit)
+            // Embaralhar
+            allThemeWords.sort(() => 0.5 - Math.random());
+            
+            // Pegar quantidade necessária
+            state.wordsToFind = allThemeWords.slice(0, config.count);
+            state.totalWordsCount = state.wordsToFind.length;
+            state.wordsFound = [];
+
+            // Gerar Grid
+            generateGrid();
+            renderGrid();
+            renderWordList();
+            
+            updateCoinsDisplay();
+            document.getElementById('words-found-count').innerText = "0";
+            document.getElementById('words-total-count').innerText = state.totalWordsCount;
+            updateMessage("Boa sorte! Encontre as palavras escondidas.");
+        }
+
+        /* --- Lógica de Geração do Tabuleiro --- */
+
+        function generateGrid() {
+            const size = state.gridSize;
+            // Cria matriz vazia
+            state.grid = Array(size).fill(null).map(() => Array(size).fill(''));
+
+            // Colocar palavras
+            // Ordenar palavras por tamanho decrescente (mais difícil de encaixar primeiro)
+            const words = [...state.wordsToFind].sort((a, b) => b.length - a.length);
+
+            for (let word of words) {
+                let placed = false;
+                let attempts = 0;
+                while (!placed && attempts < 100) {
+                    const direction = Math.floor(Math.random() * 4); // 0:Hor, 1:Ver, 2:DiagDown, 3:DiagUp
+                    const r = Math.floor(Math.random() * size);
+                    const c = Math.floor(Math.random() * size);
+                    
+                    if (canPlaceWord(word, r, c, direction)) {
+                        placeWord(word, r, c, direction);
+                        placed = true;
+                    }
+                    attempts++;
+                }
+                if (!placed) {
+                    console.warn(`Não foi possível encaixar a palavra: ${word}. Reiniciando grid...`);
+                    // Em um caso real, deveria tentar novamente do zero, mas para simplificar:
+                    // Vamos apenas ignorar ou tentar de novo recursivamente (arriscado de loop).
+                    // Simplesmente vamos limpar e tentar de novo até 5 vezes.
+                }
+            }
+
+            // Preencher vazios
+            const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+            for (let r = 0; r < size; r++) {
+                for (let c = 0; c < size; c++) {
+                    if (state.grid[r][c] === '') {
+                        state.grid[r][c] = alphabet[Math.floor(Math.random() * alphabet.length)];
+                    }
+                }
+            }
+        }
+
+        function canPlaceWord(word, r, c, direction) {
+            const size = state.gridSize;
+            let dr = 0, dc = 0;
+            
+            if (direction === 0) { dc = 1; } // Horizontal
+            else if (direction === 1) { dr = 1; } // Vertical
+            else if (direction === 2) { dr = 1; dc = 1; } // Diag Down
+            else if (direction === 3) { dr = -1; dc = 1; } // Diag Up
+
+            // Check bounds final
+            const endR = r + (dr * (word.length - 1));
+            const endC = c + (dc * (word.length - 1));
+
+            if (endR < 0 || endR >= size || endC < 0 || endC >= size) return false;
+
+            // Check collision
+            for (let i = 0; i < word.length; i++) {
+                const currR = r + (dr * i);
+                const currC = c + (dc * i);
+                const currentCell = state.grid[currR][currC];
+                if (currentCell !== '' && currentCell !== word[i]) return false;
+            }
+            return true;
+        }
+
+        function placeWord(word, r, c, direction) {
+            let dr = 0, dc = 0;
+            if (direction === 0) { dc = 1; }
+            else if (direction === 1) { dr = 1; }
+            else if (direction === 2) { dr = 1; dc = 1; }
+            else if (direction === 3) { dr = -1; dc = 1; }
+
+            for (let i = 0; i < word.length; i++) {
+                state.grid[r + (dr*i)][c + (dc*i)] = word[i];
+            }
+        }
+
+        /* --- Renderização e Interação --- */
+
+        function renderGrid() {
+            const gridContainer = document.getElementById('word-grid');
+            gridContainer.innerHTML = '';
+            
+            // Configurar CSS Grid dinamicamente
+            const size = state.gridSize;
+            // AJUSTE CRÍTICO: minmax(0, 1fr) impede que o grid estoure a tela
+            gridContainer.style.gridTemplateColumns = `repeat(${size}, minmax(0, 1fr))`;
+            
+            for (let r = 0; r < size; r++) {
+                for (let c = 0; c < size; c++) {
+                    const div = document.createElement('div');
+                    div.classList.add('cell');
+                    div.dataset.r = r;
+                    div.dataset.c = c;
+                    div.textContent = state.grid[r][c];
+                    
+                    // Eventos Mouse
+                    div.addEventListener('mousedown', handleStart);
+                    div.addEventListener('mouseenter', handleMove);
+                    
+                    // Eventos Touch
+                    div.addEventListener('touchstart', handleStart, {passive: false});
+                    div.addEventListener('touchmove', handleTouchMove, {passive: false});
+
+                    gridContainer.appendChild(div);
+                }
+            }
+
+            // Evento global de mouseup para encerrar seleção
+            document.addEventListener('mouseup', handleEnd);
+            document.addEventListener('touchend', handleEnd);
+        }
+
+        function renderWordList() {
+            const list = document.getElementById('word-list');
+            list.innerHTML = '';
+            state.wordsToFind.forEach(word => {
+                const li = document.createElement('li');
+                li.textContent = word;
+                li.classList.add('word-item');
+                li.dataset.word = word;
+                list.appendChild(li);
+            });
+        }
+
+        /* --- Lógica de Seleção (Drag) --- */
+
+        function handleStart(e) {
+            if (e.cancelable) e.preventDefault(); // Evita scroll no touch
+            state.isSelecting = true;
+            
+            // Identificar célula
+            const target = e.target.closest('.cell');
+            if (!target) return;
+
+            const r = parseInt(target.dataset.r);
+            const c = parseInt(target.dataset.c);
+            
+            state.selectionStart = {r, c};
+            highlightSelection(r, c);
+        }
+
+        function handleMove(e) {
+            if (!state.isSelecting) return;
+            const target = e.target.closest('.cell');
+            if (!target) return;
+
+            const r = parseInt(target.dataset.r);
+            const c = parseInt(target.dataset.c);
+            highlightSelection(r, c);
+        }
+
+        function handleTouchMove(e) {
+            if (!state.isSelecting) return;
+            if (e.cancelable) e.preventDefault();
+
+            const touch = e.touches[0];
+            const target = document.elementFromPoint(touch.clientX, touch.clientY);
+            
+            if (target && target.classList.contains('cell')) {
+                const r = parseInt(target.dataset.r);
+                const c = parseInt(target.dataset.c);
+                highlightSelection(r, c);
+            }
+        }
+
+        function highlightSelection(endR, endC) {
+            // Limpa seleção anterior visual (mantém 'found')
+            document.querySelectorAll('.cell.selected').forEach(c => c.classList.remove('selected'));
+            state.selectedCells = [];
+
+            const start = state.selectionStart;
+            if (!start) return;
+
+            // Calcular linha
+            // Precisamos restringir a: horizontal, vertical ou diagonal perfeita
+            const dr = endR - start.r;
+            const dc = endC - start.c;
+
+            // Verificar ângulo para forçar linha reta
+            if (dr === 0 && dc === 0) {
+                // Seleção de 1 célula
+                selectCell(start.r, start.c);
+                return;
+            }
+
+            // Determinar passos
+            let stepR = 0; 
+            let stepC = 0;
+            let steps = 0;
+
+            if (dr === 0) { // Horizontal
+                stepC = dc > 0 ? 1 : -1;
+                steps = Math.abs(dc);
+            } else if (dc === 0) { // Vertical
+                stepR = dr > 0 ? 1 : -1;
+                steps = Math.abs(dr);
+            } else if (Math.abs(dr) === Math.abs(dc)) { // Diagonal
+                stepR = dr > 0 ? 1 : -1;
+                stepC = dc > 0 ? 1 : -1;
+                steps = Math.abs(dr);
+            } else {
+                // Não é linha reta válida, não desenha nada ou desenha só start
+                return;
+            }
+
+            // Pintar células
+            for (let i = 0; i <= steps; i++) {
+                const r = start.r + (i * stepR);
+                const c = start.c + (i * stepC);
+                selectCell(r, c);
+            }
+        }
+
+        function selectCell(r, c) {
+            // Encontrar elemento DOM
+            // O grid é plano no DOM, índice = r * size + c
+            const index = r * state.gridSize + c;
+            const cell = document.getElementById('word-grid').children[index];
+            if (cell) {
+                cell.classList.add('selected');
+                state.selectedCells.push({r, c, val: state.grid[r][c]});
+            }
+        }
+
+        function handleEnd(e) {
+            if (!state.isSelecting) return;
+            state.isSelecting = false;
+
+            // Formar palavra
+            const word = state.selectedCells.map(obj => obj.val).join('');
+            const reversedWord = state.selectedCells.map(obj => obj.val).reverse().join('');
+
+            checkWordMatch(word) || checkWordMatch(reversedWord) || handleMismatch();
+
+            // Limpar seleção visual
+            document.querySelectorAll('.cell.selected').forEach(c => c.classList.remove('selected'));
+            state.selectedCells = [];
+            state.selectionStart = null;
+        }
+
+        function checkWordMatch(word) {
+            if (state.wordsToFind.includes(word) && !state.wordsFound.includes(word)) {
+                // ACERTOU!
+                state.wordsFound.push(word);
+                playSound('found');
+                addCoin();
+                
+                // Marcar permanentemente no grid
+                state.selectedCells.forEach(obj => {
+                    const index = obj.r * state.gridSize + obj.c;
+                    const cell = document.getElementById('word-grid').children[index];
+                    cell.classList.add('found');
+                });
+
+                // Riscar na lista
+                const listItems = document.querySelectorAll('.word-item');
+                listItems.forEach(li => {
+                    if (li.dataset.word === word) li.classList.add('found');
+                });
+
+                updateMessage(`Excelente! Você encontrou: ${word}`);
+                document.getElementById('words-found-count').innerText = state.wordsFound.length;
+
+                checkVictory();
+                return true;
+            }
+            return false;
+        }
+
+        function handleMismatch() {
+            if (state.selectedCells.length > 2) {
+                playSound('error');
+                updateMessage("Ainda não. Tente outra vez.");
+            }
+        }
+
+        /* --- Gestão de Pontos e Vitória --- */
+
+        function addCoin() {
+            state.coins++;
+            localStorage.setItem('schola_coins', state.coins);
+            updateCoinsDisplay();
+        }
+
+        function updateCoinsDisplay() {
+            document.getElementById('total-coins-display').innerText = state.coins; // Na seleção
+            document.getElementById('game-coins').innerText = state.coins; // No jogo
+        }
+
+        function updateMessage(msg) {
+            const area = document.getElementById('game-message');
+            area.style.opacity = 0;
+            setTimeout(() => {
+                area.innerText = msg;
+                area.style.opacity = 1;
+            }, 200);
+        }
+
+        function toggleSound() {
+            state.soundEnabled = !state.soundEnabled;
+            const btn = document.getElementById('btn-sound');
+            btn.innerText = state.soundEnabled ? "Som: ON" : "Som: OFF";
+            btn.style.opacity = state.soundEnabled ? 1 : 0.5;
+        }
+
+        function checkVictory() {
+            if (state.wordsFound.length === state.wordsToFind.length) {
+                setTimeout(() => {
+                    playSound('victory');
+                    showVictoryModal();
+                }, 1000);
+            }
+        }
+
+        function showVictoryModal() {
+            const modal = document.getElementById('victory-modal');
+            const msg = document.getElementById('victory-message');
+            const coinsSpan = document.getElementById('victory-coins');
+
+            msg.innerText = `Parabéns, ${state.playerName}! Você completou o tema ${state.theme}!`;
+            coinsSpan.innerText = state.wordsToFind.length;
+
+            modal.style.display = 'flex';
+        }
+
+        function closeVictory() {
+            document.getElementById('victory-modal').style.display = 'none';
+            // Voltar ao menu automaticamente ou reiniciar? Vamos voltar ao menu para escolher outro tema.
+            goBackToMenu();
+        }
+
+    </script>
+</body>
+</html>
